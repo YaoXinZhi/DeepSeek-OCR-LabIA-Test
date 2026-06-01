@@ -1,0 +1,11 @@
+# Pinned close to the official DeepSeek-OCR Transformers example.
+# Install torch/torchvision/torchaudio separately with the CUDA 11.8 index.
+transformers==4.46.3
+tokenizers==0.20.3
+accelerate>=1.0
+einops
+addict
+easydict
+safetensors
+flash-attn==2.7.3
+-r requirements.pipeline.txt

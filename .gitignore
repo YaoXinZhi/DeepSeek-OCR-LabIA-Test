@@ -1,0 +1,21 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.env
+
+# Local runtime output. The manifest is intentionally tracked.
+outputs/images/
+outputs/ocr/
+outputs/tables/
+!outputs/
+!outputs/manifests/
+!outputs/manifests/images.tsv
+
+# Local Slurm/runtime logs. The completed pdf2img logs are intentionally tracked.
+logs/*
+!logs/pdf2img-921087.out
+!logs/pdf2img-921087.err
+
+# Local assistant/tooling state
+.omx/
