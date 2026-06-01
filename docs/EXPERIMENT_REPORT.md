@@ -1,7 +1,7 @@
 # Experiment Report: DeepSeek-OCR Pipeline on LabIA
 
 Report date: 2026-06-01  
-Repository: `YaoXinZhi/DeepSeek-OCR-LabIA-Test`  
+Repository: `YaoXinZhi/DeepSeek-OCR-LabIA-PDF-Table-Pipeline`  
 Tested LabIA deployment: `/mnt/beegfs/home/yao/deepseek_ocr_tables`
 
 ## Objective
