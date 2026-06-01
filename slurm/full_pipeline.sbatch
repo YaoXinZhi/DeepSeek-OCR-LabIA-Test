@@ -12,7 +12,7 @@ set -euo pipefail
 
 cd "${SLURM_SUBMIT_DIR}"
 source "$(conda info --base)/etc/profile.d/conda.sh"
-conda activate deepseek-ocr-tables
+conda activate "${OCR_CONDA_ENV:-deepseek-ocr-tables}"
 
 mkdir -p logs outputs/manifests outputs/tables
 nvidia-smi || true

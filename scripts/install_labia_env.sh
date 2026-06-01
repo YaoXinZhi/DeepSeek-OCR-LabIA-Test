@@ -2,7 +2,8 @@
 set -euo pipefail
 
 ENV_NAME="${1:-deepseek-ocr-tables}"
-PYTHON_VERSION="${2:-3.12.9}"
+PYTHON_VERSION="${2:-3.10}"
+PYTORCH_INDEX_URL="${PYTORCH_INDEX_URL:-https://download.pytorch.org/whl/cu118}"
 
 if ! command -v conda >/dev/null 2>&1; then
   if [[ -f "$HOME/anaconda3/etc/profile.d/conda.sh" ]]; then
@@ -24,14 +25,15 @@ else
 fi
 
 conda activate "$ENV_NAME"
-python -m pip install --upgrade pip setuptools wheel packaging ninja
+python -m pip install --upgrade pip setuptools wheel packaging
 
-# DeepSeek-OCR official Transformers route uses CUDA 11.8 + torch 2.6.0.
+# The OCR driver uses --attn-implementation eager, so flash-attn is optional and
+# intentionally not installed here. This keeps the LabIA setup reproducible.
 python -m pip install \
   torch==2.6.0 torchvision==0.21.0 torchaudio==2.6.0 \
-  --index-url https://download.pytorch.org/whl/cu118
+  --index-url "$PYTORCH_INDEX_URL"
 
-python -m pip install -r requirements.deepseek-ocr.txt --no-build-isolation
+python -m pip install -r requirements.deepseek-ocr.txt
 
 python - <<'PY'
 import sys
@@ -41,6 +43,7 @@ import transformers
 print("python", sys.version)
 print("torch", torch.__version__)
 print("cuda available", torch.cuda.is_available())
+print("cuda version", torch.version.cuda)
 print("transformers", transformers.__version__)
 PY
 

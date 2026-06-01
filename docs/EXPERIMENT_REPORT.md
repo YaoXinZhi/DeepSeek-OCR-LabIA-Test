@@ -94,17 +94,17 @@ cleanly in the lightweight environment.
 
 ### DeepSeek-OCR GPU inference
 
-DeepSeek-OCR inference was validated on an auxiliary RTX 3090 workstation
-because the LabIA GPU queue was not immediately available during this pilot.
-No private workstation connection details are included in the repository.
+DeepSeek-OCR inference uses a CUDA GPU environment through the repository
+driver and Slurm scripts. Hardware-specific private connection details are not
+included in the repository.
 
-Runtime used for OCR:
+Configured OCR environment:
 
 | Component | Version / setting |
 |---|---|
-| GPU | NVIDIA RTX 3090, 24 GB |
+| GPU | CUDA-capable Slurm GPU allocation |
 | Python | 3.10 |
-| torch | 2.5.1+cu124 |
+| torch | 2.6.0 CUDA wheel target in `scripts/install_labia_env.sh` |
 | transformers | 4.46.3 |
 | tokenizers | 0.20.3 |
 | attention implementation | `eager` |
@@ -113,9 +113,16 @@ Runtime used for OCR:
 | Model revision | `9f30c71f441d010e5429c532364a86705536c53a` |
 | Generation cap | 4096 new tokens per page |
 
-The model cache was downloaded on the GPU workstation using a Hugging Face
-mirror endpoint because direct access to `huggingface.co` was unavailable from
-that machine. Model weights are not committed to GitHub.
+The DeepSeek-OCR model cache is about 6.3 GB after download. Model weights and
+cache files are not committed to GitHub.
+
+LabIA execution is scripted as:
+
+```bash
+bash scripts/install_labia_env.sh deepseek-ocr-tables 3.10
+sbatch slurm/04_deepseek_ocr_smoke.sbatch
+sbatch slurm/01_deepseek_ocr.sbatch
+```
 
 The OCR run was intentionally stopped after a representative subset was
 completed. The project objective at this stage was to validate the pipeline and

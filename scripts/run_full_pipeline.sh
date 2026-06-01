@@ -17,10 +17,20 @@ python scripts/pdf_to_images.py \
   --manifest "$IMAGE_MANIFEST" \
   --dpi "$DPI"
 
+ocr_page_args=()
+if [[ -n "${OCR_MAX_PAGES:-}" ]]; then
+  ocr_page_args+=(--max-pages "$OCR_MAX_PAGES")
+fi
+
 python scripts/deepseek_ocr_images.py \
   --manifest "$IMAGE_MANIFEST" \
   --output-root "$OCR_ROOT" \
-  --ocr-manifest "$OCR_MANIFEST"
+  --ocr-manifest "$OCR_MANIFEST" \
+  --attn-implementation "${OCR_ATTN_IMPLEMENTATION:-eager}" \
+  --torch-dtype "${OCR_TORCH_DTYPE:-bfloat16}" \
+  --eval-mode \
+  --max-new-tokens "${OCR_MAX_NEW_TOKENS:-4096}" \
+  "${ocr_page_args[@]}"
 
 python scripts/extract_tables_to_tsv.py \
   --ocr-manifest "$OCR_MANIFEST" \

@@ -12,7 +12,7 @@ set -euo pipefail
 
 cd "${SLURM_SUBMIT_DIR}"
 source "$(conda info --base)/etc/profile.d/conda.sh"
-conda activate "${OCR_CONDA_ENV:-unsloth_env}"
+conda activate "${OCR_CONDA_ENV:-deepseek-ocr-tables}"
 
 export HF_HOME="${SLURM_SUBMIT_DIR}/models/hf_cache"
 export TRANSFORMERS_CACHE="${HF_HOME}/transformers"
@@ -25,7 +25,9 @@ python scripts/deepseek_ocr_images.py \
   --manifest outputs/manifests/images.tsv \
   --output-root outputs/ocr_smoke \
   --ocr-manifest outputs/manifests/ocr_smoke.tsv \
-  --max-pages 1 \
+  --max-pages "${OCR_SMOKE_PAGES:-2}" \
   --overwrite \
   --attn-implementation eager \
-  --torch-dtype bfloat16
+  --torch-dtype bfloat16 \
+  --eval-mode \
+  --max-new-tokens "${OCR_MAX_NEW_TOKENS:-4096}"

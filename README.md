@@ -30,7 +30,8 @@ outputs/tables/table_cells.tsv  one row per extracted table cell
 outputs/tables/wide/            one TSV matrix per extracted table
 ```
 
-Model weights and cache files are not committed.
+Model weights and cache files are not committed. A local DeepSeek-OCR model
+cache is about 6.3 GB once downloaded.
 
 ## Pipeline
 
@@ -63,7 +64,7 @@ python scripts/pdf_to_images.py \
   --dpi 300
 ```
 
-Run DeepSeek-OCR after preparing a GPU environment:
+Run DeepSeek-OCR after preparing a CUDA GPU environment:
 
 ```bash
 python scripts/deepseek_ocr_images.py \
@@ -86,7 +87,8 @@ python scripts/extract_tables_to_tsv.py \
 
 ## LabIA Notes
 
-LabIA was used for Slurm-based preprocessing. The tested conversion job used:
+LabIA is the intended Slurm environment for this pipeline. The tested PDF
+conversion job used:
 
 ```text
 partition: all
@@ -96,10 +98,16 @@ time: 00:10:16 elapsed
 output: 382 PNG files, 153 MB
 ```
 
-DeepSeek-OCR inference was validated on an auxiliary RTX 3090 GPU workstation
-because the LabIA GPU queue was not immediately available during this pilot.
-The committed OCR outputs are a representative subset, which is sufficient to
-show that the end-to-end image-to-TSV pipeline works.
+DeepSeek-OCR LabIA setup is scripted with:
+
+```bash
+bash scripts/install_labia_env.sh deepseek-ocr-tables 3.10
+sbatch slurm/04_deepseek_ocr_smoke.sbatch
+sbatch slurm/01_deepseek_ocr.sbatch
+```
+
+The committed OCR outputs are a representative validation subset, which is
+sufficient to show that the end-to-end image-to-TSV pipeline works.
 The public repository intentionally omits private hostnames, usernames, SSH
 aliases, and absolute server paths.
 
