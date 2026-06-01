@@ -17,9 +17,7 @@ from tqdm import tqdm
 
 DEFAULT_PROMPT = (
     "<image>\n"
-    "<|grounding|>Convert the document to markdown. "
-    "Preserve all tables completely as markdown or HTML tables. "
-    "Do not omit table rows or cells."
+    "<|grounding|>Convert the document to markdown."
 )
 
 
@@ -34,11 +32,29 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--image-size", type=int, default=640)
     parser.add_argument("--crop-mode", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--test-compress", action=argparse.BooleanOptionalAction, default=True)
-    parser.add_argument("--attn-implementation", default="flash_attention_2")
+    parser.add_argument(
+        "--eval-mode",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Use DeepSeek-OCR eval mode so generated text is returned without streaming full OCR text to stdout.",
+    )
+    parser.add_argument("--attn-implementation", default="eager")
+    parser.add_argument(
+        "--torch-dtype",
+        choices=("bfloat16", "float16", "float32"),
+        default="bfloat16",
+        help="Model dtype. DeepSeek-OCR remote code works best with bfloat16; use float32 only as a compatibility fallback.",
+    )
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--cuda-visible-devices", default=None)
     parser.add_argument("--max-pages", type=int, default=None)
     parser.add_argument("--start-index", type=int, default=0)
+    parser.add_argument(
+        "--max-new-tokens",
+        type=int,
+        default=4096,
+        help="Cap DeepSeek-OCR generation length. The upstream remote code defaults to 8192.",
+    )
     parser.add_argument("--overwrite", action="store_true")
     return parser.parse_args()
 
@@ -90,14 +106,28 @@ def load_model(args: argparse.Namespace):
     import torch
     from transformers import AutoModel, AutoTokenizer
 
+    torch_dtype = {
+        "bfloat16": torch.bfloat16,
+        "float16": torch.float16,
+        "float32": torch.float32,
+    }[args.torch_dtype]
     tokenizer = AutoTokenizer.from_pretrained(args.model_name, trust_remote_code=True)
     model = AutoModel.from_pretrained(
         args.model_name,
         trust_remote_code=True,
         use_safetensors=True,
-        torch_dtype=torch.bfloat16,
+        torch_dtype=torch_dtype,
         _attn_implementation=args.attn_implementation,
     )
+    if args.max_new_tokens:
+        original_generate = model.generate
+
+        def generate_with_cap(*generate_args, **generate_kwargs):
+            requested = generate_kwargs.get("max_new_tokens", args.max_new_tokens)
+            generate_kwargs["max_new_tokens"] = min(requested, args.max_new_tokens)
+            return original_generate(*generate_args, **generate_kwargs)
+
+        model.generate = generate_with_cap
     model = model.eval().to(args.device)
     return model, tokenizer, torch
 
@@ -113,7 +143,7 @@ def infer_page(model, tokenizer, torch, args: argparse.Namespace, row: dict[str,
     page_dir.mkdir(parents=True, exist_ok=True)
     scratch_dir.mkdir(parents=True, exist_ok=True)
 
-    if markdown_path.exists() and not args.overwrite:
+    if markdown_path.exists() and markdown_path.stat().st_size > 0 and not args.overwrite:
         return {
             "document_id": row["document_id"],
             "year": row.get("year", ""),
@@ -139,8 +169,9 @@ def infer_page(model, tokenizer, torch, args: argparse.Namespace, row: dict[str,
             base_size=args.base_size,
             image_size=args.image_size,
             crop_mode=args.crop_mode,
-            save_results=True,
+            save_results=not args.eval_mode,
             test_compress=args.test_compress,
+            eval_mode=args.eval_mode,
         )
         if isinstance(result, str):
             result_text = result
@@ -162,6 +193,9 @@ def infer_page(model, tokenizer, torch, args: argparse.Namespace, row: dict[str,
             "image_size": args.image_size,
             "crop_mode": args.crop_mode,
             "test_compress": args.test_compress,
+            "torch_dtype": args.torch_dtype,
+            "eval_mode": args.eval_mode,
+            "max_new_tokens": args.max_new_tokens,
             "prompt": args.prompt,
         }
         meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")

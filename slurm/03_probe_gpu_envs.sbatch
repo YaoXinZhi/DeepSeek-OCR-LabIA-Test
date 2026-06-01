@@ -14,20 +14,30 @@ cd "${SLURM_SUBMIT_DIR}"
 echo "Node: $(hostname)"
 nvidia-smi || true
 
-for py in \
-  /mnt/beegfs/home/yao/anaconda3/envs/xzyao/bin/python \
-  /mnt/beegfs/home/yao/anaconda3/envs/unsloth_env/bin/python \
-  /mnt/beegfs/home/yao/anaconda3/envs/unsloth_env_bk/bin/python \
-  /mnt/beegfs/home/yao/anaconda3/bin/python
-do
-  [ -x "$py" ] || continue
-  echo "=== $py ==="
-  "$py" --version || true
+if ! command -v conda >/dev/null 2>&1; then
+  if [[ -f "$HOME/anaconda3/etc/profile.d/conda.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$HOME/anaconda3/etc/profile.d/conda.sh"
+  elif [[ -f "$HOME/miniconda3/etc/profile.d/conda.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$HOME/miniconda3/etc/profile.d/conda.sh"
+  fi
+fi
+
+if command -v conda >/dev/null 2>&1; then
+  mapfile -t envs < <(conda env list | awk 'NF && $1 !~ /^#/ {print $1}')
+else
+  envs=("base")
+fi
+
+for env_name in "${envs[@]}"; do
+  echo "=== conda env: ${env_name} ==="
+  conda run -n "$env_name" python --version || true
   for mod in torch transformers flash_attn tokenizers; do
     printf "%s: " "$mod"
-    timeout 90s "$py" -c "import ${mod} as m; print(getattr(m, '__version__', 'ok'))" 2>&1 || echo "MISSING_OR_TIMEOUT"
+    timeout 90s conda run -n "$env_name" python -c "import ${mod} as m; print(getattr(m, '__version__', 'ok'))" 2>&1 || echo "MISSING_OR_TIMEOUT"
   done
-  timeout 90s "$py" - <<'PY' || true
+  timeout 90s conda run -n "$env_name" python - <<'PY' || true
 try:
     import torch
     print("cuda_available:", torch.cuda.is_available())

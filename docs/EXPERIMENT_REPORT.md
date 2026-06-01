@@ -1,31 +1,30 @@
-# Experiment Report: DeepSeek-OCR Pipeline on LabIA
+# Experiment Report: DeepSeek-OCR PDF Table Extraction
 
 Report date: 2026-06-01  
-Repository: `YaoXinZhi/DeepSeek-OCR-LabIA-PDF-Table-Pipeline`  
-Tested LabIA deployment: `/mnt/beegfs/home/yao/deepseek_ocr_tables`
+Repository: `YaoXinZhi/DeepSeek-OCR-LabIA-PDF-Table-Pipeline`
 
 ## Objective
 
-The goal of this pilot is to build a reproducible pipeline for extracting table
-information from INRAE PDF reports:
+This pilot evaluates a reproducible workflow for extracting table information
+from French phytosanitary PDF reports. The central question is whether
+DeepSeek-OCR can convert page images into machine-readable Markdown/HTML tables
+that can then be normalized into TSV files.
 
-1. Convert each PDF page into a high-resolution image.
-2. Run DeepSeek-OCR on the page images and preserve tables in Markdown or HTML.
-3. Parse OCR tables into TSV files.
-4. Keep enough metadata to audit document, page, table, row, and cell provenance.
+The workflow has three stages:
+
+1. Render each PDF page to a high-resolution PNG.
+2. Run DeepSeek-OCR on each PNG to produce Markdown/HTML.
+3. Parse DeepSeek-OCR table blocks into TSV outputs.
+
+PDF-to-image conversion is a preprocessing step. DeepSeek-OCR is the step that
+recovers text and table structure from the page images.
 
 ## Input Data
 
-Input directory:
+Input directory in the repository:
 
 ```text
 Data/pdf_files_2023_2026/
-```
-
-LabIA deployment directory:
-
-```text
-/mnt/beegfs/home/yao/deepseek_ocr_tables/Data/pdf_files_2023_2026/
 ```
 
 Dataset summary:
@@ -33,10 +32,10 @@ Dataset summary:
 | Metric | Value |
 |---|---:|
 | PDF files | 17 |
-| Total PDF size | 17 MB |
-| Rendered pages | 382 |
-| Rendered PNG files | 382 |
-| Rendered PNG size on LabIA | 152 MB |
+| Total PDF size | about 17 MB |
+| Rendered page PNGs | 382 |
+| Rendered PNG size | 153 MB |
+| Rendering DPI | 300 |
 
 Per-file page counts:
 
@@ -60,279 +59,198 @@ Per-file page counts:
 | `2025/2025-788_final.pdf` | 23 |
 | `2026/2026-72_final.pdf` | 22 |
 
-## LabIA Configuration
+## Execution Environment
 
-LabIA was used as a Slurm cluster. Heavy work was submitted through Slurm jobs.
+### LabIA preprocessing
 
-Observed resources during the test:
-
-```text
-Partitions: all, testing, pcie, nvlink
-GPU resource shapes: gpu:2, gpu:3, gpu:4
-Example CPU counts: 32, 56, 80
-Example memory sizes: 128 GB, 176 GB, 368 GB
-Operational job time limit used in scripts: 48:00:00
-```
-
-The project was deployed under:
+LabIA was used as the Slurm environment for PDF rendering. Private hostnames,
+usernames, SSH aliases, and absolute paths are intentionally omitted from this
+public report. The project layout under the private project directory was:
 
 ```text
-/mnt/beegfs/home/yao/deepseek_ocr_tables
+Data/pdf_files_2023_2026/       input PDFs
+outputs/images/                 rendered PNG pages
+outputs/manifests/images.tsv    image manifest
+scripts/                        pipeline scripts
+slurm/                          batch scripts
+logs/                           runtime logs
 ```
 
-The BeegFS project contents after the completed conversion step were:
+Completed Slurm conversion job:
 
-```text
-Data/                    17 MB
-outputs/images/          152 MB
-outputs/manifests/       42 KB
-.venv/                   21 MB
-```
+| Field | Value |
+|---|---:|
+| Job name | `pdf2img` |
+| Partition | `all` |
+| CPUs | 4 |
+| Memory | 16 GB |
+| Requested time | 04:00:00 |
+| Elapsed time | 00:10:16 |
+| Exit code | 0 |
 
-## Environment Setup
+The renderer first tries PyMuPDF. On LabIA, the tested run used the ImageMagick
+fallback (`convert` and `identify`) because PyMuPDF could not be installed
+cleanly in the lightweight environment.
 
-A project-local virtual environment was created:
+### DeepSeek-OCR GPU inference
 
-```text
-/mnt/beegfs/home/yao/deepseek_ocr_tables/.venv
-```
+DeepSeek-OCR inference was validated on an auxiliary RTX 3090 workstation
+because the LabIA GPU queue was not immediately available during this pilot.
+No private workstation connection details are included in the repository.
 
-Runtime:
+Runtime used for OCR:
 
-```text
-Python 3.12.9
-pip 26.1.1
-```
+| Component | Version / setting |
+|---|---|
+| GPU | NVIDIA RTX 3090, 24 GB |
+| Python | 3.10 |
+| torch | 2.5.1+cu124 |
+| transformers | 4.46.3 |
+| tokenizers | 0.20.3 |
+| attention implementation | `eager` |
+| torch dtype | `bfloat16` |
+| DeepSeek-OCR model | `deepseek-ai/DeepSeek-OCR` |
+| Model revision | `9f30c71f441d010e5429c532364a86705536c53a` |
+| Generation cap | 4096 new tokens per page |
 
-Installed lightweight dependencies:
+The model cache was downloaded on the GPU workstation using a Hugging Face
+mirror endpoint because direct access to `huggingface.co` was unavailable from
+that machine. Model weights are not committed to GitHub.
 
-```text
-beautifulsoup4 4.14.3
-tqdm 4.67.3
-tabulate 0.10.0
-```
+The OCR run was intentionally stopped after a representative subset was
+completed. The project objective at this stage was to validate the pipeline and
+produce auditable example outputs, not to OCR every rendered page.
 
-The original plan was to create a conda environment named
-`deepseek-ocr-tables`. On this LabIA session, both `conda create` and
-`conda create --clone` were too slow or timed out. Therefore, the completed CPU
-pipeline uses a small `.venv` created from an existing Python 3.12.9
-interpreter.
+## DeepSeek-OCR Configuration
 
-## PDF-to-Image Conversion
-
-Command used:
-
-```bash
-cd /mnt/beegfs/home/yao/deepseek_ocr_tables
-sbatch slurm/00_convert_pdfs.sbatch
-```
-
-Completed Slurm job:
-
-```text
-JobID: 921087
-JobName: pdf2img
-Partition: all
-Requested resources: 4 CPUs, 16 GB RAM, 04:00:00
-State: COMPLETED
-Elapsed: 00:10:16
-ExitCode: 0:0
-```
-
-Outputs:
-
-```text
-outputs/images/
-outputs/manifests/images.tsv
-```
-
-`images.tsv` contains:
-
-```text
-382 image records + 1 header = 383 lines
-```
-
-The conversion used 300 DPI PNG output. Example A4 pages were rendered to about
-2480 x 3508 pixels.
-
-### Implementation note
-
-The first version used PyMuPDF. On LabIA, pip attempted to build PyMuPDF from
-source, which failed because the system compiler is too old for the package
-build requirements. The renderer was therefore updated to use a fallback:
-
-1. Try PyMuPDF if available.
-2. Otherwise use ImageMagick `convert` and `identify`.
-
-LabIA provided:
-
-```text
-/usr/bin/convert
-/usr/bin/identify
-```
-
-This fallback completed the conversion successfully.
-
-## DeepSeek-OCR Status
-
-DeepSeek-OCR was checked against the official sources on 2026-06-01:
-
-- <https://github.com/deepseek-ai/DeepSeek-OCR>
-- <https://huggingface.co/deepseek-ai/DeepSeek-OCR>
-
-The official Transformers path recommends:
-
-```text
-Python 3.12.9
-CUDA 11.8
-torch 2.6.0
-transformers 4.46.3
-tokenizers 0.20.3
-flash-attn 2.7.3
-```
-
-Implemented script:
+The OCR driver is:
 
 ```text
 scripts/deepseek_ocr_images.py
 ```
 
-Expected input:
-
-```text
-outputs/manifests/images.tsv
-```
-
-Expected OCR outputs:
-
-```text
-outputs/ocr/pages/<document_id>/page_XXXX/*.md
-outputs/manifests/ocr.tsv
-```
-
-Default OCR prompt:
+Prompt:
 
 ```text
 <image>
-<|grounding|>Convert the document to markdown. Preserve all tables completely as markdown or HTML tables. Do not omit table rows or cells.
+<|grounding|>Convert the document to markdown.
 ```
 
-### Current blocker
+This shorter prompt gave better table output than a longer custom prompt. On
+table pages, DeepSeek-OCR produced HTML `<table>` blocks, often with detectable
+row and cell structure. Some dense pages still contain OCR spelling mistakes or
+malformed HTML; the parser keeps the output auditable rather than silently
+correcting uncertain content.
 
-Full DeepSeek-OCR inference has not yet been completed. The blocker is the GPU
-Python environment, not the input data or the pipeline code.
+Important driver settings:
 
-Observed issues:
+- `--eval-mode`: uses DeepSeek-OCR's non-streaming return path, avoiding huge
+  logs that duplicate OCR text.
+- `--max-new-tokens 4096`: caps generation to reduce runaway repetition.
+- `--torch-dtype bfloat16`: avoids dtype mismatch in the model's vision branch.
+- `--attn-implementation eager`: avoids requiring `flash-attn`.
 
-1. `conda create -n deepseek-ocr-tables python=3.12.9` stalled or timed out.
-2. `conda create --clone xzyao` also timed out.
-3. pip attempted source builds for some packages on CentOS 7.
-4. Source builds failed with old compiler errors, including GCC version
-   requirements for NumPy/Pandas and C++17/C++20 requirements for PyMuPDF.
-5. A GPU environment probe job could not be run immediately due to pending
-   Slurm allocation and was cancelled to avoid leaving an idle queued job.
+## Results
 
-## Table Extraction Status
+| Output | Value |
+|---|---:|
+| OCR manifest rows | 254 |
+| OCR pages completed or reused | 254 / 382 |
+| OCR error rows | 0 |
+| Extracted table records | 243 |
+| Extracted table cells | 62,158 |
+| Wide TSV files | 243 |
 
-Implemented script:
+These outputs are sufficient to demonstrate that DeepSeek-OCR can produce
+Markdown/HTML table structures from the rendered report pages and that the
+downstream parser can convert those structures into TSV files.
+
+Main output files:
 
 ```text
-scripts/extract_tables_to_tsv.py
-```
-
-Supported OCR table formats:
-
-- Markdown pipe tables
-- HTML `<table>` elements
-
-Expected outputs after OCR:
-
-```text
+outputs/manifests/images.tsv
+outputs/manifests/ocr.tsv
+outputs/ocr/pages/<document_id>/page_XXXX/<document_id>_page_XXXX.md
 outputs/tables/table_index.tsv
 outputs/tables/table_cells.tsv
 outputs/tables/wide/<document_id>/<table_id>.tsv
 ```
 
-The parser was smoke-tested with a temporary OCR Markdown file containing one
-HTML table and one Markdown table. It produced:
+`table_cells.tsv` is the most loss-resistant final table output. Each row
+contains the document id, year, source PDF, page number, table id, row index,
+column index, and cell text.
+
+## Table Extraction
+
+The table parser is:
 
 ```text
-2 table records
-8 table cells
+scripts/extract_tables_to_tsv.py
 ```
 
-Real OCR-derived TSV tables are not yet available because the DeepSeek-OCR
-inference step has not yet been completed.
+It supports:
 
-## Included Results
+- DeepSeek-OCR HTML `<table>` blocks.
+- Markdown pipe tables.
+- Some malformed DeepSeek-OCR rows where text appears directly inside `<tr>`
+  before the first `<td>`.
 
-Included in this GitHub repository:
+The parser writes:
 
-- 17 input PDFs
-- Page-image manifest: `outputs/manifests/images.tsv`
-- Slurm conversion logs: `logs/pdf2img-921087.out` and
-  `logs/pdf2img-921087.err`
-- Pipeline scripts and Slurm scripts
-- This experiment report
+```text
+outputs/tables/table_index.tsv
+outputs/tables/table_cells.tsv
+outputs/tables/wide/
+```
 
-Not included:
+## Reproducibility
 
-- Rendered PNG files, because they are 152 MB and reproducible from the PDFs.
-- Real OCR Markdown outputs, because OCR inference is pending.
-- Real final table TSVs, because they depend on OCR inference.
-
-## Reproducibility Commands
-
-### Rebuild page images
+Install lightweight dependencies:
 
 ```bash
-cd /mnt/beegfs/home/yao/deepseek_ocr_tables
-sbatch slurm/00_convert_pdfs.sbatch
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.pipeline.txt
 ```
 
-### Probe GPU environments
+Render PDFs:
 
 ```bash
-sbatch slurm/03_probe_gpu_envs.sbatch
+python scripts/pdf_to_images.py \
+  --input-root Data/pdf_files_2023_2026 \
+  --output-root outputs/images \
+  --manifest outputs/manifests/images.tsv \
+  --dpi 300
 ```
 
-### Run OCR smoke test
-
-After a working DeepSeek-OCR environment is available:
+Run OCR on a GPU machine with the model available:
 
 ```bash
 python scripts/deepseek_ocr_images.py \
   --manifest outputs/manifests/images.tsv \
   --output-root outputs/ocr \
   --ocr-manifest outputs/manifests/ocr.tsv \
-  --max-pages 2 \
-  --overwrite
+  --attn-implementation eager \
+  --torch-dtype bfloat16 \
+  --eval-mode \
+  --max-new-tokens 4096
 ```
 
-### Extract TSV tables after OCR
+Extract TSV tables:
 
 ```bash
-source .venv/bin/activate
 python scripts/extract_tables_to_tsv.py \
   --ocr-manifest outputs/manifests/ocr.tsv \
   --output-root outputs/tables
 ```
 
-## Next Steps
+LabIA batch scripts are provided in `slurm/` for cluster execution.
 
-1. Allocate a GPU node and run `slurm/03_probe_gpu_envs.sbatch`.
-2. Complete the DeepSeek-OCR environment using the official Transformers
-   dependency versions.
-3. Run a 2-page OCR smoke test.
-4. Run OCR on all 382 page images.
-5. Generate final TSV outputs with `scripts/extract_tables_to_tsv.py`.
-6. Manually inspect several tables across years to evaluate OCR quality and
-   table completeness.
+## Caveats
 
-## Conclusion
-
-The data preparation part of the pipeline is complete: 17 PDFs were converted
-into 382 high-resolution page images, and the manifest is available for direct
-OCR continuation. The code for OCR and table-to-TSV extraction is in place. The
-remaining work is to finalize the DeepSeek-OCR GPU environment on LabIA and run
-the OCR inference step.
+This is an OCR pilot, not a manually validated regulatory database. DeepSeek-OCR
+successfully recovers table structure on dense scanned pages, but cell text can
+contain spelling errors, missing accents, shifted columns, or malformed HTML on
+crowded tables. The TSV outputs should therefore be treated as auditable OCR
+extractions requiring downstream validation for scientific or regulatory use.

@@ -1,0 +1,14 @@
+{
+  "document_id": "2024-606_final",
+  "page_num": 23,
+  "image_path": "outputs/images/2024/2024-606_final/page_0023.png",
+  "model_name": "deepseek-ai/DeepSeek-OCR",
+  "base_size": 1024,
+  "image_size": 640,
+  "crop_mode": true,
+  "test_compress": true,
+  "torch_dtype": "bfloat16",
+  "eval_mode": true,
+  "max_new_tokens": 4096,
+  "prompt": "<image>\n<|grounding|>Convert the document to markdown."
+}

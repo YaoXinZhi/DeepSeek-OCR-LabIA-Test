@@ -91,9 +91,23 @@ def extract_html_tables(text: str) -> list[list[list[str]]]:
     for table in soup.find_all("table"):
         rows: list[list[str]] = []
         for tr in table.find_all("tr"):
-            cells = tr.find_all(["th", "td"])
-            if cells:
-                rows.append([clean_cell(cell.get_text(" ")) for cell in cells])
+            row: list[str] = []
+            pending_text: list[str] = []
+            for child in tr.children:
+                child_name = getattr(child, "name", None)
+                if child_name in {"th", "td"}:
+                    if pending_text:
+                        row.append(clean_cell(" ".join(pending_text)))
+                        pending_text = []
+                    row.append(clean_cell(child.get_text(" ")))
+                elif child_name is None:
+                    text_piece = clean_cell(child)
+                    if text_piece:
+                        pending_text.append(text_piece)
+            if pending_text:
+                row.append(clean_cell(" ".join(pending_text)))
+            if row:
+                rows.append(row)
         if rows:
             tables.append(rectangularize(rows))
     return tables

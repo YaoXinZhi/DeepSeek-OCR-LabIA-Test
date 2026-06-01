@@ -12,7 +12,11 @@ set -euo pipefail
 
 cd "${SLURM_SUBMIT_DIR}"
 source "$(conda info --base)/etc/profile.d/conda.sh"
-conda activate deepseek-ocr-tables
+conda activate "${OCR_CONDA_ENV:-unsloth_env}"
+
+export HF_HOME="${SLURM_SUBMIT_DIR}/models/hf_cache"
+export TRANSFORMERS_CACHE="${HF_HOME}/transformers"
+export HF_ENDPOINT="${HF_ENDPOINT:-https://huggingface.co}"
 
 mkdir -p logs outputs/manifests
 nvidia-smi || true
@@ -20,4 +24,6 @@ nvidia-smi || true
 python scripts/deepseek_ocr_images.py \
   --manifest outputs/manifests/images.tsv \
   --output-root outputs/ocr \
-  --ocr-manifest outputs/manifests/ocr.tsv
+  --ocr-manifest outputs/manifests/ocr.tsv \
+  --attn-implementation eager \
+  --torch-dtype bfloat16

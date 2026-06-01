@@ -2,20 +2,18 @@
 __pycache__/
 *.pyc
 .venv/
+.venv_ocr/
 .env
+models/
 
-# Local runtime output. The manifest is intentionally tracked.
-outputs/images/
-outputs/ocr/
-outputs/tables/
-!outputs/
-!outputs/manifests/
-!outputs/manifests/images.tsv
+# Pipeline outputs are intentionally tracked for this public pilot:
+# rendered page PNGs, OCR Markdown/HTML intermediates, manifests, and TSV tables.
 
-# Local Slurm/runtime logs. The completed pdf2img logs are intentionally tracked.
+# Runtime logs are usually noisy; selected summary logs may be force-added.
 logs/*
 !logs/pdf2img-921087.out
 !logs/pdf2img-921087.err
 
 # Local assistant/tooling state
 .omx/
+SERVER_USAGE.md

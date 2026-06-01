@@ -1,0 +1,12 @@
+Classe et catégorie de danger	Mention de danger	Libellé de la mention de danger
+Dangers pour la santé - Effets toxicologiques		
+Toxicité aiguë, catégories 1, 2	H300 H310 H330	Mortel en cas d'ingestion. Mortel par contact cutané. Mortel par inhalation.
+Toxicité aiguë, catégorie 3	H301 H311 H331	Toxique en cas d'ingestion. Toxique par contact cutané. Toxique par inhalation.
+Sensibilisants respiratoires, catégorie 1	H334	Peut provoquer des symptômes allergiques ou d'asthme ou des difficultés respiratoires par inhalation
+Mutagénicité sur les cellules germinales, catégories 1A, 1B	H340	Peut induire des anomalies génétiques.
+Mutagénicité sur les cellules germinales, catégorie 2	H341	Susceptible d'induire des anomalies génétiques.
+Cancérogénicité, catégories 1A, 1B	H350, H350i	Peut provoquer le cancer.
+Cancérogénicité, catégorie 2	H351	Susceptible de provoquer le cancer.
+Toxicité pour la reproduction, catégories 1A, 1B	H360, H360D, H360F, H360FD, H360Df, H360Fd	Peut nuire à la fertilité ou au fœtus.
+Toxicité pour la reproduction, catégorie 2	H361, H361d, H361f, H361fd	Susceptible de nuire à la fertilité ou au fœtus.
+Toxicité pour la reproduction, catégorie supplémentaire : effets sur ou via l'allaitement	H362	Peut être nocif pour les bébés nourris au lait maternel.
