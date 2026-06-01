@@ -3,10 +3,20 @@
 This repository is a reproducible pilot for extracting tabular information from
 French phytosanitary PDF reports with DeepSeek-OCR.
 
-The important step is DeepSeek-OCR: it reads each rendered page PNG and produces
-Markdown/HTML text where detected tables are preserved as `<table>` blocks. The
-PDF-to-image step is only preprocessing; the final TSV files are parsed from the
+DeepSeek-OCR is the core model step. It reads a rendered page image, recognizes
+text from the visual page, and returns structured Markdown/HTML. For table-heavy
+pages, the useful output is not only plain text: DeepSeek-OCR often preserves
+detected tables as HTML `<table>` blocks or Markdown tables. The PDF-to-image
+step is only preprocessing; the final TSV files are parsed from the
 DeepSeek-OCR Markdown/HTML output.
+
+In this project, DeepSeek-OCR is used to:
+
+- recognize text from page images, including scanned or image-like PDF pages;
+- preserve page structure such as headings, paragraphs, lists, and tables;
+- convert visual table regions into machine-readable Markdown/HTML tables;
+- provide auditable intermediate files that can be traced back to the source
+  PDF page and then normalized into TSV.
 
 ## Current Results
 
@@ -32,6 +42,33 @@ outputs/tables/wide/            one TSV matrix per extracted table
 
 Model weights and cache files are not committed. A local DeepSeek-OCR model
 cache is about 6.3 GB once downloaded.
+
+## Real Example
+
+This example shows one page image and the corresponding extracted table.
+
+Source chain:
+
+```text
+source PDF:       Data/pdf_files_2023_2026/2023/2023-400_final.pdf
+document_id:      2023-400_final
+page image:       outputs/images/2023/2023-400_final/page_0006.png
+OCR markdown:     outputs/ocr/pages/2023-400_final/page_0006/2023-400_final_page_0006.md
+extracted table:  outputs/tables/wide/2023-400_final/2023-400_final_p0006_t01.tsv
+table_id:         2023-400_final_p0006_t01
+```
+
+Rendered page image:
+
+![Rendered PDF page with a hazard table](outputs/images/2023/2023-400_final/page_0006.png)
+
+Extracted TSV table, rendered here for readability:
+
+| Classe et catégorie de danger | Mention de danger | Libellé de la mention de danger |
+|---|---|---|
+| Dangers pour l'environnement |  |  |
+| Dangers pour le milieu aquatique – Danger aigu, catégorie 1 | H400* | Très toxique pour les organismes aquatiques. |
+| Dangers pour le milieu aquatique – Danger chronique, catégorie 1 | H410* | Très toxique pour les organismes aquatiques, entraîne des effets néfastes à long terme |
 
 ## Pipeline
 
@@ -84,6 +121,30 @@ python scripts/extract_tables_to_tsv.py \
   --ocr-manifest outputs/manifests/ocr.tsv \
   --output-root outputs/tables
 ```
+
+## File Naming
+
+The outputs are intentionally named so that each table can be traced back to the
+original PDF page.
+
+1. Start from the source PDF path, for example
+   `Data/pdf_files_2023_2026/2023/2023-400_final.pdf`.
+2. The `document_id` is the PDF filename without `.pdf`: `2023-400_final`.
+3. The rendered image for page 6 is
+   `outputs/images/2023/2023-400_final/page_0006.png`.
+4. The OCR output for the same page is
+   `outputs/ocr/pages/2023-400_final/page_0006/2023-400_final_page_0006.md`.
+5. Extracted tables are named with page and table number:
+   `2023-400_final_p0006_t01.tsv`.
+
+For programmatic lookup:
+
+- `outputs/manifests/images.tsv` maps each PDF page to its rendered PNG.
+- `outputs/manifests/ocr.tsv` maps each PNG to its DeepSeek-OCR Markdown file.
+- `outputs/tables/table_index.tsv` maps each `table_id` to its source PDF,
+  page number, OCR Markdown file, and wide TSV file.
+- `outputs/tables/table_cells.tsv` stores one cell per row for downstream
+  analysis.
 
 ## LabIA Notes
 
