@@ -1,0 +1,7 @@
+Model	Valid JSON outputs (%)	Relation F1
+CPT+IFT	88	0.44
+EPOP+DP+BB4	88	0.43
+IFT	88	0.34
+EPOP+DP+BB4	88	0.34
+Original	88	0.33
+CPT-200M only	38	0.32

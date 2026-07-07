@@ -20,6 +20,16 @@ DEFAULT_PROMPT = (
     "<|grounding|>Convert the document to markdown."
 )
 
+CHART_PROMPT = (
+    "<image>\n"
+    "Parse the figure."
+)
+
+PROMPTS = {
+    "document": DEFAULT_PROMPT,
+    "chart": CHART_PROMPT,
+}
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -27,7 +37,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-root", default="outputs/ocr")
     parser.add_argument("--ocr-manifest", default="outputs/manifests/ocr.tsv")
     parser.add_argument("--model-name", default="deepseek-ai/DeepSeek-OCR")
-    parser.add_argument("--prompt", default=DEFAULT_PROMPT)
+    parser.add_argument("--prompt-mode", choices=sorted(PROMPTS), default="document")
+    parser.add_argument("--prompt", default=None)
+    parser.add_argument("--prompt-file", default=None)
     parser.add_argument("--base-size", type=int, default=1024)
     parser.add_argument("--image-size", type=int, default=640)
     parser.add_argument("--crop-mode", action=argparse.BooleanOptionalAction, default=True)
@@ -57,6 +69,14 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--overwrite", action="store_true")
     return parser.parse_args()
+
+
+def resolve_prompt(args: argparse.Namespace) -> str:
+    if args.prompt_file:
+        return Path(args.prompt_file).read_text(encoding="utf-8")
+    if args.prompt:
+        return args.prompt
+    return PROMPTS[args.prompt_mode]
 
 
 def read_manifest(path: Path) -> list[dict[str, str]]:
@@ -132,7 +152,14 @@ def load_model(args: argparse.Namespace):
     return model, tokenizer, torch
 
 
-def infer_page(model, tokenizer, torch, args: argparse.Namespace, row: dict[str, str]) -> dict[str, str]:
+def infer_page(
+    model,
+    tokenizer,
+    torch,
+    args: argparse.Namespace,
+    row: dict[str, str],
+    prompt: str,
+) -> dict[str, str]:
     image_path = Path(row["image_path"])
     doc_id = row["document_id"]
     page_num = int(row["page_num"])
@@ -163,7 +190,7 @@ def infer_page(model, tokenizer, torch, args: argparse.Namespace, row: dict[str,
     try:
         result = model.infer(
             tokenizer,
-            prompt=args.prompt,
+            prompt=prompt,
             image_file=str(image_path),
             output_path=str(scratch_dir),
             base_size=args.base_size,
@@ -196,7 +223,8 @@ def infer_page(model, tokenizer, torch, args: argparse.Namespace, row: dict[str,
             "torch_dtype": args.torch_dtype,
             "eval_mode": args.eval_mode,
             "max_new_tokens": args.max_new_tokens,
-            "prompt": args.prompt,
+            "prompt_mode": args.prompt_mode,
+            "prompt": prompt,
         }
         meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     except Exception as exc:
@@ -235,10 +263,11 @@ def main() -> None:
         print("No image rows found.", file=sys.stderr)
         sys.exit(1)
 
+    prompt = resolve_prompt(args)
     model, tokenizer, torch = load_model(args)
     out_rows: list[dict[str, str]] = []
     for row in tqdm(rows, desc="DeepSeek-OCR pages"):
-        out_rows.append(infer_page(model, tokenizer, torch, args, row))
+        out_rows.append(infer_page(model, tokenizer, torch, args, row, prompt))
         write_manifest(Path(args.ocr_manifest), out_rows)
 
     ok = sum(1 for row in out_rows if row["status"] in {"ok", "skipped"})

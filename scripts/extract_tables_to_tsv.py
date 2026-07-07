@@ -27,7 +27,8 @@ def read_tsv(path: Path) -> list[dict[str, str]]:
 def clean_cell(value: object) -> str:
     text = "" if value is None else str(value)
     text = re.sub(r"<br\s*/?>", " ", text, flags=re.IGNORECASE)
-    text = BeautifulSoup(text, "html.parser").get_text(" ")
+    if "<" in text and ">" in text:
+        text = BeautifulSoup(text, "html.parser").get_text(" ")
     text = text.replace("\u00a0", " ")
     text = re.sub(r"\s+", " ", text)
     return text.strip()

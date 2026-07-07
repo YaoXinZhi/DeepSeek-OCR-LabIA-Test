@@ -1,0 +1,1 @@
+<table><tr><td>Model variant</td><td>Valid JSON outputs (%)</td><td>End-to-end relation F1</td></tr><tr><td>Original</td><td>100</td><td>0.35</td></tr><tr><td>200M</td><td>50</td><td>0.21</td></tr><tr><td>500M</td><td>5</td><td>0.10</td></tr><tr><td>1B</td><td>0</td><td>0.04</td></tr><tr><td>CPT+IFT</td><td>0</td><td>0.04</td></tr></table>

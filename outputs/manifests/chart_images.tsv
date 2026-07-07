@@ -1,0 +1,4 @@
+document_id	year	pdf_path	page_index	page_num	page_count	image_path	dpi	width	height
+cpt_json_reliability_by_size		paper_chart_examples/cpt_json_reliability_by_size.png	0	1	1	examples/chart_images/cpt_json_reliability_by_size.png			
+cpt_ppl_tradeoff		paper_chart_examples/cpt_ppl_tradeoff.png	0	1	1	examples/chart_images/cpt_ppl_tradeoff.png			
+extraction_reliability_tradeoff		paper_chart_examples/extraction_reliability_tradeoff.png	0	1	1	examples/chart_images/extraction_reliability_tradeoff.png			

@@ -1,0 +1,4 @@
+document_id	year	pdf_path	page_num	image_path	ocr_markdown_path	status	seconds	error
+cpt_json_reliability_by_size		paper_chart_examples/cpt_json_reliability_by_size.png	1	examples/chart_images/cpt_json_reliability_by_size.png	outputs/chart_ocr/pages/cpt_json_reliability_by_size/page_0001/cpt_json_reliability_by_size_page_0001.md	ok	2.755	
+cpt_ppl_tradeoff		paper_chart_examples/cpt_ppl_tradeoff.png	1	examples/chart_images/cpt_ppl_tradeoff.png	outputs/chart_ocr/pages/cpt_ppl_tradeoff/page_0001/cpt_ppl_tradeoff_page_0001.md	ok	4.331	
+extraction_reliability_tradeoff		paper_chart_examples/extraction_reliability_tradeoff.png	1	examples/chart_images/extraction_reliability_tradeoff.png	outputs/chart_ocr/pages/extraction_reliability_tradeoff/page_0001/extraction_reliability_tradeoff_page_0001.md	ok	2.529	

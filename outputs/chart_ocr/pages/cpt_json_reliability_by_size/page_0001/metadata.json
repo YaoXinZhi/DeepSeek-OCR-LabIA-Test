@@ -1,0 +1,15 @@
+{
+  "document_id": "cpt_json_reliability_by_size",
+  "page_num": 1,
+  "image_path": "examples/chart_images/cpt_json_reliability_by_size.png",
+  "model_name": "deepseek-ai/DeepSeek-OCR",
+  "base_size": 1024,
+  "image_size": 640,
+  "crop_mode": true,
+  "test_compress": true,
+  "torch_dtype": "bfloat16",
+  "eval_mode": true,
+  "max_new_tokens": 4096,
+  "prompt_mode": "chart",
+  "prompt": "<image>\nParse the figure."
+}

@@ -1,0 +1,6 @@
+Model variant	Valid JSON outputs (%)	End-to-end relation F1
+Original	100	0.35
+200M	50	0.21
+500M	5	0.10
+1B	0	0.04
+CPT+IFT	0	0.04

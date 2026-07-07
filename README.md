@@ -10,11 +10,18 @@ detected tables as HTML `<table>` blocks or Markdown tables. The PDF-to-image
 step is only preprocessing; the final TSV files are parsed from the
 DeepSeek-OCR Markdown/HTML output.
 
+The same driver also supports a chart/figure mode. With `--prompt-mode chart`,
+DeepSeek-OCR is prompted to parse a chart image directly and can return an HTML
+table for line plots, scatter plots, or similar figure panels. These chart
+values are OCR/model estimates from the visual figure and should be checked
+before scientific use.
+
 In this project, DeepSeek-OCR is used to:
 
 - recognize text from page images, including scanned or image-like PDF pages;
 - preserve page structure such as headings, paragraphs, lists, and tables;
 - convert visual table regions into machine-readable Markdown/HTML tables;
+- convert selected chart or figure images into machine-readable HTML tables;
 - provide auditable intermediate files that can be traced back to the source
   PDF page and then normalized into TSV.
 
@@ -27,6 +34,9 @@ In this project, DeepSeek-OCR is used to:
 | DeepSeek-OCR page outputs | 254 / 382 pages (validation subset) |
 | Extracted table files | 243 |
 | Extracted table cells | 62,158 |
+| Chart figure examples | 3 |
+| Extracted chart tables | 3 |
+| Extracted chart cells | 91 |
 
 Included outputs:
 
@@ -38,6 +48,9 @@ outputs/manifests/ocr.tsv       PNG page to OCR Markdown manifest
 outputs/tables/table_index.tsv  one row per extracted table
 outputs/tables/table_cells.tsv  one row per extracted table cell
 outputs/tables/wide/            one TSV matrix per extracted table
+examples/chart_images/          source chart images for figure parsing examples
+outputs/chart_ocr/pages/        DeepSeek-OCR chart-mode HTML output
+outputs/chart_tables/wide/      TSV matrices parsed from chart-mode output
 ```
 
 Model weights and cache files are not committed. A local DeepSeek-OCR model
@@ -70,6 +83,61 @@ Extracted TSV table, rendered here for readability:
 | Dangers pour le milieu aquatique – Danger aigu, catégorie 1 | H400* | Très toxique pour les organismes aquatiques. |
 | Dangers pour le milieu aquatique – Danger chronique, catégorie 1 | H410* | Très toxique pour les organismes aquatiques, entraîne des effets néfastes à long terme |
 
+## Chart-to-Table Examples
+
+These examples use committed paper-figure PNGs as the source images. The same
+naming convention is used for each figure:
+
+```text
+source image:     examples/chart_images/<document_id>.png
+OCR markdown:     outputs/chart_ocr/pages/<document_id>/page_0001/<document_id>_page_0001.md
+extracted table:  outputs/chart_tables/wide/<document_id>/<document_id>_p0001_t01.tsv
+table_id:         <document_id>_p0001_t01
+```
+
+### Example A: JSON validity and relation F1
+
+![Chart image: JSON validity and relation F1](examples/chart_images/cpt_json_reliability_by_size.png)
+
+Output TSV: `outputs/chart_tables/wide/cpt_json_reliability_by_size/cpt_json_reliability_by_size_p0001_t01.tsv`
+
+| Model variant | Valid JSON outputs (%) | End-to-end relation F1 |
+|---|---:|---:|
+| Original | 100 | 0.35 |
+| 200M | 50 | 0.21 |
+| 500M | 5 | 0.10 |
+| 1B | 0 | 0.04 |
+| CPT+IFT | 0 | 0.04 |
+
+### Example B: CPT budget and perplexity
+
+![Chart image: CPT budget and perplexity](examples/chart_images/cpt_ppl_tradeoff.png)
+
+Output TSV: `outputs/chart_tables/wide/cpt_ppl_tradeoff/cpt_ppl_tradeoff_p0001_t01.tsv`
+
+| Chart | Category | CPT budget | Perplexity |
+|---|---|---|---:|
+| a | Original | 1M | 9.4 |
+| a | 200M | 1M | 14.8 |
+| a | 500M | 1M | 9.9 |
+| a | 1B | 1M | 9.2 |
+| b | 500M | 1M | 11.8 |
+| c | 1B | 1M | 11.8 |
+
+### Example C: JSON reliability versus relation F1
+
+![Chart image: JSON reliability versus relation F1](examples/chart_images/extraction_reliability_tradeoff.png)
+
+Output TSV: `outputs/chart_tables/wide/extraction_reliability_tradeoff/extraction_reliability_tradeoff_p0001_t01.tsv`
+
+| Model | Valid JSON outputs (%) | Relation F1 |
+|---|---:|---:|
+| CPT+IFT | 88 | 0.44 |
+| EPOP+DP+BB4 | 88 | 0.43 |
+| IFT | 88 | 0.34 |
+| Original | 88 | 0.33 |
+| CPT-200M only | 38 | 0.32 |
+
 ## Pipeline
 
 ```mermaid
@@ -78,6 +146,9 @@ flowchart LR
   B --> C["DeepSeek-OCR image inference"]
   C --> D["Markdown/HTML with table blocks"]
   D --> E["Parse tables to TSV"]
+  F["Chart PNGs"] --> G["DeepSeek-OCR chart mode"]
+  G --> H["HTML table"]
+  H --> E
 ```
 
 ## Quick Use
@@ -122,6 +193,29 @@ python scripts/extract_tables_to_tsv.py \
   --output-root outputs/tables
 ```
 
+Run the chart-to-table branch on standalone chart images:
+
+```bash
+python scripts/images_to_manifest.py \
+  --input-root examples/chart_images \
+  --manifest outputs/manifests/chart_images.tsv \
+  --source-label paper_chart_examples
+
+python scripts/deepseek_ocr_images.py \
+  --manifest outputs/manifests/chart_images.tsv \
+  --output-root outputs/chart_ocr \
+  --ocr-manifest outputs/manifests/chart_ocr.tsv \
+  --prompt-mode chart \
+  --attn-implementation eager \
+  --torch-dtype bfloat16 \
+  --eval-mode \
+  --max-new-tokens 4096
+
+python scripts/extract_tables_to_tsv.py \
+  --ocr-manifest outputs/manifests/chart_ocr.tsv \
+  --output-root outputs/chart_tables
+```
+
 ## File Naming
 
 The outputs are intentionally named so that each table can be traced back to the
@@ -145,6 +239,11 @@ For programmatic lookup:
   page number, OCR Markdown file, and wide TSV file.
 - `outputs/tables/table_cells.tsv` stores one cell per row for downstream
   analysis.
+- `outputs/manifests/chart_images.tsv` maps each chart PNG to a `document_id`.
+- `outputs/chart_tables/table_index.tsv` maps each chart `table_id` to the
+  source chart image, chart OCR Markdown file, and wide TSV file.
+  The shared `pdf_path` column is retained for compatibility; in chart outputs
+  it stores the source label plus figure filename.
 
 ## LabIA Notes
 
@@ -165,6 +264,7 @@ DeepSeek-OCR LabIA setup is scripted with:
 bash scripts/install_labia_env.sh deepseek-ocr-tables 3.10
 sbatch slurm/04_deepseek_ocr_smoke.sbatch
 sbatch slurm/01_deepseek_ocr.sbatch
+sbatch slurm/05_deepseek_ocr_charts.sbatch
 ```
 
 The committed OCR outputs are a representative validation subset, which is

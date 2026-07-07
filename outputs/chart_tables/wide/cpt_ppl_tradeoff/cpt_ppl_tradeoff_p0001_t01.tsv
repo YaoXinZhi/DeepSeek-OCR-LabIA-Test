@@ -1,0 +1,13 @@
+Chart	Category	CPT budget	Perplexity
+a	Original	1M	9.4
+a	200M	1M	14.8
+a	500M	1M	9.9
+a	1B	1M	9.2
+b	Original	1M	9.4
+b	200M	1M	14.8
+b	500M	1M	11.8
+b	1B	1M	11.2
+c	Original	1M	9.4
+c	200M	1M	12.4
+c	500M	1M	12.0
+c	1B	1M	11.8
